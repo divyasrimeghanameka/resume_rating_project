@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyzer</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #64748b;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: #334155;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        header h1 { color: var(--primary); margin-bottom: 0.5rem; }
+        header p { color: var(--secondary); }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .file-upload {
+            border: 2px dashed #cbd5e1;
+            padding: 3rem 2rem;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fdfdfd;
+        }
+        .file-upload:hover { 
+            border-color: var(--primary); 
+            background: #f8faff;
+        }
+        .file-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        button.btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: 600;
+            transition: background 0.2s;
+            margin-top: 1.5rem;
+        }
+        button.btn-primary:hover { background-color: #4338ca; }
+        button:disabled { background-color: #94a3b8; cursor: not-allowed; }
+
+        #resultsArea { display: none; }
+
+        .score-card {
+            text-align: center;
+            padding: 2rem;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: white;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            margin: 0 auto 1rem;
+            border: 4px solid white;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .skill-box {
+            background: #f1f5f9;
+            padding: 1.5rem;
+            border-radius: 8px;
+        }
+
+        .skill-tag {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin: 4px;
+            font-weight: 500;
+        }
+        .tag-match { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .tag-missing { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+        .suggestion-list {
+            list-style: none;
+            padding: 0;
+        }
+        .suggestion-list li {
+            background: #fff;
+            border-left: 4px solid var(--primary);
+            padding: 12px 16px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin-top: 1rem;
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .error-msg {
+            color: var(--danger);
+            text-align: center;
+            margin-top: 1rem;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>AI Resume Analyzer</h1>
+        <p>Upload your PDF to get an ATS Score and professional feedback.</p>
+    </header>
+
+    <div class="card">
+        <div class="file-upload" onclick="document.getElementById('resumeInput').click()">
+            <span class="file-icon">📄</span>
+            <span id="fileName">Click here to Upload Resume (PDF)</span>
+            <input type="file" id="resumeInput" accept=".pdf" style="display: none" onchange="updateFileName()">
+        </div>
+
+        <button class="btn-primary" onclick="analyzeResume()" id="analyzeBtn">Analyze My Resume</button>
+        
+        <div class="loader" id="loader">Processing your resume... Please wait...</div>
+        <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <div id="resultsArea">
+        <div class="score-card">
+            <div class="score-circle">
+                <span id="scoreValue">0</span>%
+            </div>
+            <h2>Resume Quality Score</h2>
+            <p id="summaryText">Summary goes here...</p>
+        </div>
+
+        <div class="grid-2">
+            <div class="skill-box">
+                <h3 style="color: var(--success)">✅ Detected Skills</h3>
+                <div id="matchingSkillsArea"></div>
+            </div>
+            <div class="skill-box">
+                <h3 style="color: var(--danger)">⚠️ Missing Common Skills</h3>
+                <div id="missingSkillsArea"></div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 2rem;">
+            <h3>💡 AI Suggestions for Improvement</h3>
+            <ul class="suggestion-list" id="suggestionsList"></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateFileName() {
+        const input = document.getElementById('resumeInput');
+        const span = document.getElementById('fileName');
+        if (input.files.length > 0) {
+            span.textContent = "Selected: " + input.files[0].name;
+            span.style.color = "#4f46e5";
+            span.style.fontWeight = "bold";
+        }
+    }
+
+    async function analyzeResume() {
+        const resumeInput = document.getElementById('resumeInput');
+        const btn = document.getElementById('analyzeBtn');
+        const loader = document.getElementById('loader');
+        const resultsArea = document.getElementById('resultsArea');
+        const errorMsg = document.getElementById('errorMsg');
+
+        // 1. Validation
+        if (resumeInput.files.length === 0) {
+            alert("Please upload a PDF resume first.");
+            return;
+        }
+
+        // 2. Prepare UI
+        btn.disabled = true;
+        loader.style.display = "block";
+        resultsArea.style.display = "none";
+        errorMsg.style.display = "none";
+
+        // 3. Prepare Data
+        const formData = new FormData();
+        formData.append('resume', resumeInput.files[0]);
+        
+        // --- KEY FIX FOR "JD PARSING FAILED" ---
+        // We now send a full, structured dummy JD.
+        // This ensures the AI has enough text to extract "Responsibilities" and "Skills" 
+        // without failing the JSON parsing step.
+        const universalJD = `
+        Job Title: General Professional
+        
+        Responsibilities:
+        - Communicate effectively with team members and stakeholders.
+        - Manage time efficiently to meet project deadlines.
+        - Solve complex problems and adapt to changing requirements.
+        - Collaborate in a team environment to achieve goals.
+        - Demonstrate strong work ethic and attention to detail.
+
+        Required Skills:
+        - Communication
+        - Problem Solving
+        - Time Management
+        - Teamwork
+        - Adaptability
+        - English Proficiency
+        `;
+        
+        formData.append('job_description', universalJD);
+
+        try {
+            // 4. Send Request
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                // If the error contains 'job description parsing failed', it will show here
+                throw new Error(data.error || "Server error");
+            }
+
+            // 5. Populate Results
+            populateUI(data);
+
+        } catch (err) {
+            console.error(err);
+            errorMsg.textContent = "Error: " + err.message;
+            errorMsg.style.display = "block";
+        } finally {
+            btn.disabled = false;
+            loader.style.display = "none";
+        }
+    }
+
+    function populateUI(data) {
+        // Score
+        document.getElementById('scoreValue').textContent = data.match_score || 0;
+        
+        // Summary
+        document.getElementById('summaryText').textContent = data.summary || "Analysis complete.";
+
+        // Helper to create tags
+        const createTags = (list, containerId, className) => {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            if (!list || list.length === 0) {
+                container.innerHTML = "<em>None detected</em>";
+                return;
+            }
+            list.forEach(skill => {
+                const span = document.createElement('span');
+                span.className = `skill-tag ${className}`;
+                span.textContent = skill;
+                container.appendChild(span);
+            });
+        };
+
+        // Skills
+        // Note: matching_skills will be skills you have that match the "Universal JD"
+        createTags(data.matching_skills, 'matchingSkillsArea', 'tag-match');
+        createTags(data.missing_skills, 'missingSkillsArea', 'tag-missing');
+
+        // Suggestions
+        const suggestionsList = document.getElementById('suggestionsList');
+        suggestionsList.innerHTML = "";
+        if (data.suggestions && data.suggestions.length > 0) {
+            data.suggestions.forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = item;
+                suggestionsList.appendChild(li);
+            });
+        } else {
+            suggestionsList.innerHTML = "<li>Great job! No major improvements suggested.</li>";
+        }
+
+        // Show Results
+        document.getElementById('resultsArea').style.display = "block";
+        document.getElementById('resultsArea').scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
